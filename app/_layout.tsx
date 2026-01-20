@@ -1,59 +1,98 @@
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
+/**
+ * Root Layout
+ * 
+ * Sets up fonts, providers, and root navigation.
+ * Handles auth state to redirect between auth and main app.
+ */
+
 import { useEffect } from 'react';
-import 'react-native-reanimated';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as SplashScreen from 'expo-splash-screen';
+import {
+  useFonts,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { colors } from '@/constants';
+import { useAuth } from '@/hooks/useAuth';
+import { LoadingSpinner } from '@/components/ui';
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from 'expo-router';
-
-export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
-  initialRouteName: '(tabs)',
-};
-
-// Prevent the splash screen from auto-hiding before asset loading is complete.
+// Keep splash screen visible while loading fonts
 SplashScreen.preventAutoHideAsync();
 
+// =============================================================================
+// ROOT LAYOUT
+// =============================================================================
+
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
-    ...FontAwesome.font,
+  // Load fonts
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
   });
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
-  useEffect(() => {
-    if (error) throw error;
-  }, [error]);
+  // Auth state
+  const { initialized, loading } = useAuth();
 
+  // Hide splash when ready
   useEffect(() => {
-    if (loaded) {
+    if (fontsLoaded && initialized) {
+      console.log('[RootLayout] hiding splash screen');
       SplashScreen.hideAsync();
     }
-  }, [loaded]);
+  }, [fontsLoaded, initialized]);
 
-  if (!loaded) {
+  // Show loading while fonts load
+  if (!fontsLoaded && !fontError) {
     return null;
   }
 
-  return <RootLayoutNav />;
-}
-
-function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+  // Show loading while initializing auth
+  if (!initialized || loading) {
+    return (
+      <SafeAreaProvider>
+        <LoadingSpinner fullScreen message="Loading..." />
+        <StatusBar style="light" />
+      </SafeAreaProvider>
+    );
+  }
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
+    <SafeAreaProvider>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+          animation: 'slide_from_right',
+        }}
+      >
+        {/* Auth Screens */}
+        <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+        
+        {/* Main App (Tabs) */}
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
+        
+        {/* Stream Mode */}
+        <Stack.Screen 
+          name="stream" 
+          options={{ 
+            headerShown: false,
+            presentation: 'fullScreenModal',
+          }} 
+        />
+        
+        {/* Not Found */}
+        <Stack.Screen name="+not-found" />
       </Stack>
-    </ThemeProvider>
+      
+      <StatusBar style="light" />
+    </SafeAreaProvider>
   );
 }

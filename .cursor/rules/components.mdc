@@ -1,0 +1,376 @@
+# Stream Pilot - Component Usage Rules
+
+## Component Library Location
+
+All reusable UI components are in `@/components/ui/`. 
+Feature-specific components go in `@/components/features/`.
+
+**RULE: Always check if a component exists before creating a new one.**
+
+---
+
+## Core Components
+
+### Text Component
+Use for ALL text rendering - provides consistent typography.
+
+```typescript
+import { Text } from '@/components/ui';
+
+// Variants
+<Text variant="h1">Heading 1</Text>
+<Text variant="h2">Heading 2</Text>
+<Text variant="h3">Heading 3</Text>
+<Text variant="body">Body text</Text>
+<Text variant="bodySmall">Small text</Text>
+<Text variant="caption">Caption text</Text>
+
+// With color
+<Text variant="body" color="textMuted">Muted text</Text>
+<Text variant="body" color="error">Error text</Text>
+
+// Custom style
+<Text variant="body" style={{ textAlign: 'center' }}>Centered</Text>
+```
+
+### Button Component
+Use for ALL tappable actions.
+
+```typescript
+import { Button } from '@/components/ui';
+
+// Variants
+<Button variant="primary" onPress={handleSubmit}>Submit</Button>
+<Button variant="secondary" onPress={handleCancel}>Cancel</Button>
+<Button variant="ghost" onPress={handleSkip}>Skip</Button>
+<Button variant="danger" onPress={handleDelete}>Delete</Button>
+
+// Sizes
+<Button size="sm">Small</Button>
+<Button size="md">Medium (default)</Button>
+<Button size="lg">Large</Button>
+
+// States
+<Button loading>Submitting...</Button>
+<Button disabled>Disabled</Button>
+
+// With icon
+<Button icon="add-outline">Add Product</Button>
+<Button icon="arrow-forward" iconPosition="right">Continue</Button>
+
+// Full width
+<Button fullWidth>Full Width Button</Button>
+```
+
+### Input Component
+Use for ALL text input fields.
+
+```typescript
+import { Input } from '@/components/ui';
+
+// Basic
+<Input
+  label="Email"
+  placeholder="Enter your email"
+  value={email}
+  onChangeText={setEmail}
+/>
+
+// With error
+<Input
+  label="Password"
+  value={password}
+  onChangeText={setPassword}
+  error="Password must be at least 8 characters"
+  secureTextEntry
+/>
+
+// Types
+<Input type="email" label="Email" ... />
+<Input type="password" label="Password" ... />
+<Input type="number" label="Price" ... />
+
+// With icon
+<Input leftIcon="search-outline" placeholder="Search products..." />
+<Input rightIcon="close" onRightIconPress={handleClear} ... />
+
+// Multiline (TextArea)
+<Input
+  multiline
+  numberOfLines={4}
+  label="Description"
+  placeholder="Enter product description..."
+/>
+```
+
+### Card Component
+Container for grouped content.
+
+```typescript
+import { Card } from '@/components/ui';
+
+// Basic card
+<Card>
+  <Text>Card content</Text>
+</Card>
+
+// Pressable card
+<Card onPress={handleCardPress}>
+  <Text>Tappable card</Text>
+</Card>
+
+// Variants
+<Card variant="default">Default surface</Card>
+<Card variant="elevated">Elevated surface</Card>
+<Card variant="outlined">With border only</Card>
+
+// With padding control
+<Card padding="none">No padding</Card>
+<Card padding="sm">Small padding</Card>
+<Card padding="md">Medium padding (default)</Card>
+<Card padding="lg">Large padding</Card>
+```
+
+---
+
+## Form Components
+
+### Switch Component
+```typescript
+import { Switch } from '@/components/ui';
+
+<Switch
+  label="Enable notifications"
+  value={enabled}
+  onValueChange={setEnabled}
+/>
+
+<Switch
+  label="Auto-respond"
+  description="Automatically send AI responses"
+  value={autoRespond}
+  onValueChange={setAutoRespond}
+/>
+```
+
+### Select Component
+```typescript
+import { Select } from '@/components/ui';
+
+<Select
+  label="Category"
+  value={category}
+  onValueChange={setCategory}
+  options={[
+    { label: 'Electronics', value: 'electronics' },
+    { label: 'Clothing', value: 'clothing' },
+    { label: 'Home', value: 'home' },
+  ]}
+  placeholder="Select a category"
+/>
+```
+
+---
+
+## Layout Components
+
+### Container Component
+Wrap screens for consistent padding and safe areas.
+
+```typescript
+import { Container } from '@/components/ui';
+
+// Basic screen wrapper
+<Container>
+  <Text>Screen content</Text>
+</Container>
+
+// With scroll
+<Container scroll>
+  <Text>Scrollable content</Text>
+</Container>
+
+// Without safe area (for modals)
+<Container safeArea={false}>
+  <Text>No safe area</Text>
+</Container>
+```
+
+### Spacer Component
+```typescript
+import { Spacer } from '@/components/ui';
+
+<Spacer size="sm" />   // 8px vertical space
+<Spacer size="md" />   // 12px
+<Spacer size="lg" />   // 16px
+<Spacer size="xl" />   // 20px
+<Spacer size="xxl" />  // 24px
+
+// Horizontal spacer
+<Spacer size="md" horizontal />
+
+// Flexible spacer (takes remaining space)
+<Spacer flex />
+```
+
+### Divider Component
+```typescript
+import { Divider } from '@/components/ui';
+
+<Divider />                    // Full width line
+<Divider spacing="lg" />       // With vertical spacing
+<Divider label="OR" />         // With centered text
+```
+
+---
+
+## Feedback Components
+
+### LoadingSpinner Component
+```typescript
+import { LoadingSpinner } from '@/components/ui';
+
+// Default
+<LoadingSpinner />
+
+// With message
+<LoadingSpinner message="Loading products..." />
+
+// Sizes
+<LoadingSpinner size="small" />
+<LoadingSpinner size="large" />
+
+// Full screen overlay
+<LoadingSpinner fullScreen />
+```
+
+### EmptyState Component
+```typescript
+import { EmptyState } from '@/components/ui';
+
+<EmptyState
+  icon="cube-outline"
+  title="No products yet"
+  description="Add your first product to get started"
+  actionLabel="Add Product"
+  onAction={handleAddProduct}
+/>
+```
+
+### Badge Component
+```typescript
+import { Badge } from '@/components/ui';
+
+<Badge variant="success">Active</Badge>
+<Badge variant="warning">Pending</Badge>
+<Badge variant="error">Failed</Badge>
+<Badge variant="info">New</Badge>
+<Badge variant="default">Draft</Badge>
+
+// With count
+<Badge count={5} />
+<Badge count={99} max={99} />  // Shows "99+"
+```
+
+### Avatar Component
+```typescript
+import { Avatar } from '@/components/ui';
+
+// With image
+<Avatar source={{ uri: user.avatarUrl }} />
+
+// Fallback to initials
+<Avatar name="John Doe" />
+
+// Sizes
+<Avatar size="xs" name="JD" />  // 24px
+<Avatar size="sm" name="JD" />  // 32px
+<Avatar size="md" name="JD" />  // 40px
+<Avatar size="lg" name="JD" />  // 56px
+<Avatar size="xl" name="JD" />  // 80px
+```
+
+---
+
+## List Components
+
+### ListItem Component
+```typescript
+import { ListItem } from '@/components/ui';
+
+<ListItem
+  title="Product Settings"
+  subtitle="Manage your product catalog"
+  leftIcon="cube-outline"
+  onPress={handlePress}
+/>
+
+// With right element
+<ListItem
+  title="Notifications"
+  rightElement={<Switch value={enabled} onValueChange={setEnabled} />}
+/>
+
+// With chevron (navigation indicator)
+<ListItem
+  title="Account"
+  showChevron
+  onPress={navigateToAccount}
+/>
+```
+
+---
+
+## Overlay Components
+
+### Modal Component
+```typescript
+import { Modal } from '@/components/ui';
+
+<Modal
+  visible={showModal}
+  onClose={() => setShowModal(false)}
+  title="Add Product"
+>
+  <Input label="Name" ... />
+  <Button onPress={handleSave}>Save</Button>
+</Modal>
+
+// Without title (bottom sheet style)
+<Modal visible={visible} onClose={onClose}>
+  <Text>Modal content</Text>
+</Modal>
+```
+
+### Toast (via hook)
+```typescript
+import { useToast } from '@/hooks/useToast';
+
+const { showToast } = useToast();
+
+// Usage
+showToast({ type: 'success', message: 'Product saved!' });
+showToast({ type: 'error', message: 'Failed to save product' });
+showToast({ type: 'info', message: 'Processing...' });
+```
+
+---
+
+## Component Creation Rules
+
+When creating NEW components:
+
+1. **Check existing components first**
+2. **Place in correct folder:**
+   - Reusable UI → `components/ui/`
+   - Feature-specific → `components/features/`
+3. **Export from index:**
+   - Add to `components/ui/index.ts`
+4. **Follow structure:**
+   - Props interface at top
+   - Component with proper typing
+   - Styles at bottom
+5. **Support theming:**
+   - Use colors from constants
+   - Support style prop for customization
+6. **Document with examples**

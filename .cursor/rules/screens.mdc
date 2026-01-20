@@ -1,0 +1,379 @@
+# Stream Pilot - Screen Patterns
+
+## Screen Location
+
+All screens are in the `app/` directory using Expo Router file-based routing.
+
+```
+app/
+├── _layout.tsx           # Root layout (fonts, providers)
+├── index.tsx             # Entry point (redirects based on auth)
+├── (auth)/               # Auth group (unauthenticated users)
+│   ├── _layout.tsx
+│   ├── welcome.tsx
+│   ├── login.tsx
+│   └── signup.tsx
+├── (tabs)/               # Main app (authenticated users)
+│   ├── _layout.tsx       # Tab bar configuration
+│   ├── index.tsx         # Dashboard (home tab)
+│   ├── products.tsx      # Products tab
+│   ├── faqs.tsx          # FAQs tab
+│   └── settings.tsx      # Settings tab
+├── stream/               # Stream mode screens
+│   └── index.tsx         # Live stream screen
+├── product/
+│   └── [id].tsx          # Product detail/edit
+└── +not-found.tsx        # 404 screen
+```
+
+---
+
+## Screen Template
+
+Every screen should follow this structure:
+
+```typescript
+/**
+ * Screen Name - Brief description
+ */
+
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+
+import { Container, Text, Button, LoadingSpinner, EmptyState } from '@/components/ui';
+import { useAuth } from '@/hooks/useAuth';
+import { colors, spacing } from '@/constants';
+
+export default function ScreenName() {
+  // ============================================
+  // State & Hooks
+  // ============================================
+  const router = useRouter();
+  const { user } = useAuth();
+  
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState<DataType[]>([]);
+
+  // ============================================
+  // Effects
+  // ============================================
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  // ============================================
+  // Handlers
+  // ============================================
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      console.log('[ScreenName] fetching data...');
+      
+      // Fetch logic here
+      
+      console.log('[ScreenName] fetch success');
+    } catch (err) {
+      console.error('[ScreenName] fetch error:', err);
+      setError('Failed to load data');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ============================================
+  // Render States
+  // ============================================
+  
+  // Loading state
+  if (loading) {
+    return (
+      <Container>
+        <LoadingSpinner message="Loading..." />
+      </Container>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <Container>
+        <EmptyState
+          icon="alert-circle-outline"
+          title="Something went wrong"
+          description={error}
+          actionLabel="Try Again"
+          onAction={fetchData}
+        />
+      </Container>
+    );
+  }
+
+  // Empty state
+  if (data.length === 0) {
+    return (
+      <Container>
+        <EmptyState
+          icon="cube-outline"
+          title="No items yet"
+          description="Add your first item to get started"
+          actionLabel="Add Item"
+          onAction={() => router.push('/add-item')}
+        />
+      </Container>
+    );
+  }
+
+  // ============================================
+  // Main Render
+  // ============================================
+  return (
+    <Container scroll>
+      <View style={styles.header}>
+        <Text variant="h1">Screen Title</Text>
+      </View>
+      
+      <View style={styles.content}>
+        {/* Screen content */}
+      </View>
+    </Container>
+  );
+}
+
+// ============================================
+// Styles
+// ============================================
+const styles = StyleSheet.create({
+  header: {
+    marginBottom: spacing.xl,
+  },
+  content: {
+    gap: spacing.md,
+  },
+});
+```
+
+---
+
+## Required States
+
+**EVERY screen MUST handle these states:**
+
+1. **Loading State** - Show while fetching data
+2. **Error State** - Show when fetch fails (with retry option)
+3. **Empty State** - Show when no data exists (with action to add)
+4. **Success State** - Show the actual content
+
+---
+
+## Navigation Patterns
+
+### Navigate to Screen
+```typescript
+import { useRouter } from 'expo-router';
+
+const router = useRouter();
+
+// Push (can go back)
+router.push('/products');
+router.push('/product/123');
+
+// Replace (can't go back)
+router.replace('/(tabs)');
+
+// Go back
+router.back();
+```
+
+### Get Route Params
+```typescript
+import { useLocalSearchParams } from 'expo-router';
+
+export default function ProductDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  
+  // Use id to fetch product
+}
+```
+
+### Protected Routes
+In `_layout.tsx`:
+```typescript
+import { useAuth } from '@/hooks/useAuth';
+import { Redirect } from 'expo-router';
+
+export default function TabsLayout() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return <LoadingSpinner fullScreen />;
+  }
+
+  if (!user) {
+    return <Redirect href="/(auth)/welcome" />;
+  }
+
+  return <Tabs>...</Tabs>;
+}
+```
+
+---
+
+## Tab Bar Configuration
+
+```typescript
+// app/(tabs)/_layout.tsx
+import { Tabs } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@/constants';
+
+export default function TabsLayout() {
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarStyle: {
+          backgroundColor: colors.tabBar,
+          borderTopColor: colors.tabBarBorder,
+        },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Dashboard',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="grid-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="products"
+        options={{
+          title: 'Products',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="cube-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="faqs"
+        options={{
+          title: 'FAQs',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="chatbubbles-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Settings',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="settings-outline" size={size} color={color} />
+          ),
+        }}
+      />
+    </Tabs>
+  );
+}
+```
+
+---
+
+## Modal Screens
+
+For full-screen modals (like add/edit forms):
+
+```typescript
+// app/_layout.tsx
+<Stack>
+  <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+  <Stack.Screen
+    name="product/add"
+    options={{
+      presentation: 'modal',
+      headerShown: false,
+    }}
+  />
+</Stack>
+```
+
+---
+
+## Screen Header Pattern
+
+For screens with custom headers:
+
+```typescript
+<View style={styles.header}>
+  <View style={styles.headerTop}>
+    <Button variant="ghost" icon="arrow-back" onPress={router.back} />
+    <Text variant="h2">Edit Product</Text>
+    <Button variant="ghost" icon="checkmark" onPress={handleSave} />
+  </View>
+</View>
+```
+
+---
+
+## Form Screen Pattern
+
+```typescript
+export default function AddProductScreen() {
+  const router = useRouter();
+  const [saving, setSaving] = useState(false);
+  
+  // Form state
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const validate = () => {
+    const newErrors: Record<string, string> = {};
+    if (!name.trim()) newErrors.name = 'Name is required';
+    if (!price) newErrors.price = 'Price is required';
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSave = async () => {
+    if (!validate()) return;
+    
+    try {
+      setSaving(true);
+      // Save logic
+      router.back();
+    } catch (err) {
+      // Handle error
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Container scroll>
+      <Input
+        label="Product Name"
+        value={name}
+        onChangeText={setName}
+        error={errors.name}
+      />
+      <Input
+        label="Price"
+        value={price}
+        onChangeText={setPrice}
+        keyboardType="decimal-pad"
+        error={errors.price}
+      />
+      <Button onPress={handleSave} loading={saving}>
+        Save Product
+      </Button>
+    </Container>
+  );
+}
+```

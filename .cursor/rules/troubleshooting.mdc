@@ -1,0 +1,332 @@
+# Stream Pilot - Troubleshooting Rules
+
+## Logging Standards
+
+**ALWAYS use this format for consistent, searchable logs:**
+
+```typescript
+// Component/function name in brackets
+console.log('[ComponentName] action:', data);
+console.error('[ComponentName] error:', error.message);
+console.warn('[ComponentName] warning:', warning);
+```
+
+### Examples
+```typescript
+// Starting an operation
+console.log('[ProductsList] fetching products...');
+
+// Success with data count
+console.log('[ProductsList] fetched', products.length, 'products');
+
+// Error with message
+console.error('[ProductsList] fetch failed:', error.message);
+
+// State changes
+console.log('[ProductsList] filter changed:', newFilter);
+
+// Navigation
+console.log('[ProductsList] navigating to product:', productId);
+```
+
+---
+
+## Debug Checkpoints
+
+Add these at key points to trace data flow:
+
+```typescript
+// Auth debugging
+console.log('[DEBUG] Auth state:', {
+  user: !!user,
+  session: !!session,
+  userId: user?.id,
+});
+
+// API request debugging
+console.log('[DEBUG] API request:', {
+  endpoint: 'products',
+  method: 'SELECT',
+  params: { userId, limit },
+});
+
+// API response debugging
+console.log('[DEBUG] API response:', {
+  success: !error,
+  dataCount: data?.length,
+  error: error?.message,
+});
+
+// State update debugging
+console.log('[DEBUG] State update:', {
+  before: previousState,
+  after: newState,
+});
+
+// Navigation debugging
+console.log('[DEBUG] Navigation:', {
+  from: currentRoute,
+  to: targetRoute,
+  params: routeParams,
+});
+```
+
+---
+
+## Common Issues Checklist
+
+When debugging, check these in order:
+
+### 1. Supabase Connection
+- [ ] Is Supabase client initialized? → Check `lib/supabase.ts`
+- [ ] Are credentials correct? → Check `constants/config.ts`
+- [ ] Is the project running? → Check Supabase dashboard
+
+### 2. Authentication
+- [ ] Is user authenticated? → Log `useAuth()` return value
+- [ ] Is session valid? → Check session expiry
+- [ ] Is auth state listener working? → Check `onAuthStateChange` logs
+
+### 3. Database Queries
+- [ ] Is RLS policy blocking? → Check Supabase logs in dashboard
+- [ ] Is user_id correct? → Log the userId being used
+- [ ] Does the table exist? → Check schema in Supabase
+- [ ] Are columns correct? → Check for typos in select()
+
+### 4. Component Issues
+- [ ] Is component mounted? → Check for async updates after unmount
+- [ ] Are props correct? → Log props at component start
+- [ ] Is state updating? → Log state in useEffect
+
+### 5. Navigation Issues
+- [ ] Is route correct? → Check file exists in app/
+- [ ] Are params passed? → Log useLocalSearchParams()
+- [ ] Is auth redirect working? → Check layout guard
+
+### 6. Environment
+- [ ] Are env variables loaded? → Log config values
+- [ ] Is the correct env being used? → Check __DEV__ flag
+
+---
+
+## Error Response Codes
+
+### Supabase Errors
+```typescript
+// 401 - Not authenticated
+if (error.status === 401) {
+  console.error('[Auth] Session expired, redirecting to login');
+  router.replace('/(auth)/login');
+}
+
+// 403 - RLS policy denied
+if (error.status === 403) {
+  console.error('[RLS] Access denied - check user_id matches');
+  // Usually means user_id doesn't match or RLS policy is wrong
+}
+
+// 404 - Resource not found
+if (error.code === 'PGRST116') {
+  console.log('[Query] No rows returned');
+  return null; // Or empty array
+}
+
+// 409 - Conflict (unique constraint)
+if (error.code === '23505') {
+  console.error('[Insert] Duplicate entry');
+  setError('This item already exists');
+}
+
+// 500 - Server error
+if (error.status === 500) {
+  console.error('[Server] Internal error:', error.message);
+  setError('Server error. Please try again.');
+}
+```
+
+### Network Errors
+```typescript
+try {
+  // API call
+} catch (error) {
+  if (error.message === 'Network request failed') {
+    console.error('[Network] No internet connection');
+    setError('Please check your internet connection');
+  }
+}
+```
+
+---
+
+## Network Debugging
+
+### Log All Supabase Queries
+```typescript
+// Create a wrapper function for debugging
+async function debugQuery<T>(
+  name: string,
+  queryFn: () => Promise<{ data: T; error: any }>
+) {
+  const startTime = Date.now();
+  console.log(`[${name}] Starting query...`);
+  
+  const { data, error } = await queryFn();
+  
+  const duration = Date.now() - startTime;
+  
+  if (error) {
+    console.error(`[${name}] Failed in ${duration}ms:`, error.message);
+  } else {
+    console.log(`[${name}] Success in ${duration}ms`);
+  }
+  
+  return { data, error };
+}
+
+// Usage
+const { data, error } = await debugQuery('fetchProducts', () =>
+  supabase.from('products').select('*').eq('user_id', userId)
+);
+```
+
+---
+
+## State Debugging
+
+### Zustand Store Debugging
+```typescript
+// Add logging middleware to store
+import { devtools } from 'zustand/middleware';
+
+export const useProductStore = create(
+  devtools(
+    (set) => ({
+      products: [],
+      setProducts: (products) => {
+        console.log('[ProductStore] Setting products:', products.length);
+        set({ products });
+      },
+    }),
+    { name: 'ProductStore' }
+  )
+);
+```
+
+### React State Debugging
+```typescript
+// Log state changes
+useEffect(() => {
+  console.log('[Component] State changed:', {
+    loading,
+    error,
+    dataCount: data.length,
+  });
+}, [loading, error, data]);
+```
+
+---
+
+## Common Bugs & Fixes
+
+### 1. Stale Closure in useEffect
+```typescript
+// ❌ Bug: userId is stale
+useEffect(() => {
+  fetchProducts(userId);
+}, []); // Missing userId in deps
+
+// ✅ Fix: Add to dependencies
+useEffect(() => {
+  fetchProducts(userId);
+}, [userId]);
+```
+
+### 2. State Update After Unmount
+```typescript
+// ❌ Bug: May update state after unmount
+const fetchData = async () => {
+  const data = await api.fetch();
+  setData(data); // Component may be unmounted
+};
+
+// ✅ Fix: Check if mounted
+useEffect(() => {
+  let mounted = true;
+  
+  const fetchData = async () => {
+    const data = await api.fetch();
+    if (mounted) {
+      setData(data);
+    }
+  };
+  
+  fetchData();
+  
+  return () => {
+    mounted = false;
+  };
+}, []);
+```
+
+### 3. Missing Error Handling
+```typescript
+// ❌ Bug: Error not handled
+const { data } = await supabase.from('products').select('*');
+
+// ✅ Fix: Always handle errors
+const { data, error } = await supabase.from('products').select('*');
+if (error) {
+  console.error('[Products] Error:', error.message);
+  throw error;
+}
+```
+
+---
+
+## Bug Report Format
+
+When reporting a bug, ALWAYS include:
+
+```
+## Bug Report
+
+### 1. Location
+Screen/Component: [e.g., ProductsList]
+
+### 2. Action
+What triggered the issue: [e.g., "Tapped delete button"]
+
+### 3. Expected Behavior
+What should happen: [e.g., "Product should be deleted"]
+
+### 4. Actual Behavior
+What happened: [e.g., "Nothing happened, no error shown"]
+
+### 5. Console Logs
+[Paste full console output]
+
+### 6. Network (if API-related)
+Request: [endpoint, params]
+Response: [status, data/error]
+
+### 7. State (if relevant)
+Before: [state values]
+After: [state values]
+```
+
+---
+
+## Quick Debug Commands
+
+```typescript
+// Log everything about current user
+console.log('[DEBUG] Full auth state:', JSON.stringify(await supabase.auth.getSession(), null, 2));
+
+// Log all products for user
+const { data } = await supabase.from('products').select('*');
+console.log('[DEBUG] All products:', JSON.stringify(data, null, 2));
+
+// Log RLS test
+const { data, error } = await supabase.rpc('test_rls');
+console.log('[DEBUG] RLS test:', { data, error });
+```

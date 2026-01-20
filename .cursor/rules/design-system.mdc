@@ -1,0 +1,297 @@
+# Stream Pilot - Design System Rules
+
+## Overview
+
+This app uses a **dark theme** with modular design tokens. All visual values MUST come from the constants files.
+
+**NEVER hardcode:**
+- Colors (use `colors` from constants)
+- Font sizes (use `fontSize` from constants)
+- Spacing (use `spacing` from constants)
+- Border radius (use `radius` from constants)
+
+---
+
+## Color System
+
+### Import
+```typescript
+import { colors, palette } from '@/constants';
+```
+
+### Primary Colors
+```typescript
+colors.primary       // #6366F1 - Main brand color
+colors.primaryLight  // #818CF8 - Hover/active states
+colors.primaryDark   // #4F46E5 - Pressed states
+colors.primaryMuted  // #6366F120 - Backgrounds with 20% opacity
+```
+
+### Secondary Colors
+```typescript
+colors.secondary      // #EC4899 - Accent color
+colors.secondaryLight // #F472B6
+colors.secondaryDark  // #DB2777
+```
+
+### Background Colors
+```typescript
+colors.background       // #0F0F0F - Main app background
+colors.surface          // #18181B - Card backgrounds
+colors.surfaceElevated  // #27272A - Elevated elements
+colors.surfaceHover     // #3F3F46 - Hover states
+```
+
+### Text Colors
+```typescript
+colors.text          // #FFFFFF - Primary text
+colors.textSecondary // #D4D4D8 - Secondary text
+colors.textMuted     // #A1A1AA - Placeholder, disabled
+colors.textDisabled  // #71717A - Disabled text
+```
+
+### Status Colors
+```typescript
+colors.success  // #22C55E - Success states
+colors.warning  // #F59E0B - Warning states
+colors.error    // #EF4444 - Error states
+colors.info     // #3B82F6 - Info states
+```
+
+### Border Colors
+```typescript
+colors.border      // #3F3F46 - Default borders
+colors.borderLight // #52525B - Lighter borders
+colors.borderFocus // #6366F1 - Focus state borders
+```
+
+---
+
+## Typography System
+
+### Import
+```typescript
+import { fontFamily, fontSize, textStyles } from '@/constants';
+```
+
+### Font Families (Inter)
+```typescript
+fontFamily.regular   // Inter_400Regular
+fontFamily.medium    // Inter_500Medium
+fontFamily.semiBold  // Inter_600SemiBold
+fontFamily.bold      // Inter_700Bold
+```
+
+### Font Sizes
+```typescript
+fontSize.xxs   // 10px - Badges
+fontSize.xs    // 12px - Captions
+fontSize.sm    // 14px - Small text
+fontSize.md    // 16px - Body text (default)
+fontSize.lg    // 18px - Large body
+fontSize.xl    // 20px - H3
+fontSize.xxl   // 24px - H2
+fontSize.xxxl  // 32px - H1
+fontSize.display // 40px - Hero text
+```
+
+### Pre-built Text Styles
+```typescript
+// Use these for consistent typography
+textStyles.h1        // 32px, Bold
+textStyles.h2        // 24px, SemiBold
+textStyles.h3        // 20px, SemiBold
+textStyles.body      // 16px, Regular
+textStyles.bodySmall // 14px, Regular
+textStyles.caption   // 12px, Regular
+textStyles.button    // 16px, SemiBold
+```
+
+### Usage Example
+```typescript
+<Text style={[textStyles.h1, { color: colors.text }]}>
+  Welcome
+</Text>
+```
+
+---
+
+## Spacing System
+
+### Import
+```typescript
+import { spacing, gap } from '@/constants';
+```
+
+### Spacing Scale
+```typescript
+spacing.none   // 0px
+spacing.xxs    // 2px
+spacing.xs     // 4px
+spacing.sm     // 8px
+spacing.md     // 12px
+spacing.lg     // 16px (most common)
+spacing.xl     // 20px
+spacing.xxl    // 24px
+spacing.xxxl   // 32px
+spacing.huge   // 40px
+spacing.section // 48px
+```
+
+### Usage Example
+```typescript
+const styles = StyleSheet.create({
+  container: {
+    padding: spacing.lg,           // 16px
+    marginBottom: spacing.xxl,     // 24px
+    gap: spacing.md,               // 12px
+  },
+});
+```
+
+---
+
+## Border Radius System
+
+### Import
+```typescript
+import { radius, componentRadius } from '@/constants';
+```
+
+### Radius Scale
+```typescript
+radius.none  // 0px
+radius.xs    // 4px
+radius.sm    // 8px
+radius.md    // 12px (default for cards/buttons)
+radius.lg    // 16px
+radius.xl    // 20px
+radius.xxl   // 24px
+radius.full  // 9999px (pills, avatars)
+```
+
+### Component-Specific Radius
+```typescript
+componentRadius.button      // 12px
+componentRadius.buttonPill  // 9999px
+componentRadius.input       // 12px
+componentRadius.card        // 16px
+componentRadius.modal       // 20px
+componentRadius.avatar      // 9999px
+```
+
+---
+
+## Shadow System
+
+### Import
+```typescript
+import { shadows, componentShadows } from '@/constants';
+```
+
+### Shadow Scale
+```typescript
+shadows.none  // No shadow
+shadows.xs    // Subtle
+shadows.sm    // Cards, inputs
+shadows.md    // Dropdowns
+shadows.lg    // Modals
+shadows.xl    // Floating elements
+```
+
+### Usage
+```typescript
+const styles = StyleSheet.create({
+  card: {
+    ...shadows.sm,
+    backgroundColor: colors.surface,
+  },
+});
+```
+
+---
+
+## Layout Constants
+
+### Import
+```typescript
+import { layout, screen } from '@/constants';
+```
+
+### Key Values
+```typescript
+layout.screenPaddingHorizontal // 16px
+layout.screenPaddingVertical   // 24px
+layout.headerHeight            // 56px
+layout.tabBarHeight            // 84px (iOS) / 64px (Android)
+layout.buttonHeight            // 48px
+layout.inputHeight             // 48px
+layout.avatarSizeMd            // 40px
+layout.iconSizeMd              // 24px
+```
+
+---
+
+## Style Pattern
+
+### Always Use StyleSheet
+```typescript
+// ✅ Good
+const styles = StyleSheet.create({
+  container: {
+    backgroundColor: colors.background,
+    padding: spacing.lg,
+    borderRadius: radius.md,
+  },
+});
+
+// ❌ Bad - inline styles
+<View style={{ backgroundColor: '#0F0F0F', padding: 16 }}>
+```
+
+### Composing Styles
+```typescript
+<View style={[styles.container, styles.elevated, customStyle]}>
+```
+
+---
+
+## Common Patterns
+
+### Card Pattern
+```typescript
+card: {
+  backgroundColor: colors.surface,
+  borderRadius: radius.lg,
+  padding: spacing.lg,
+  borderWidth: 1,
+  borderColor: colors.border,
+},
+```
+
+### Input Pattern
+```typescript
+input: {
+  backgroundColor: colors.inputBackground,
+  borderRadius: radius.md,
+  paddingHorizontal: spacing.lg,
+  paddingVertical: spacing.md,
+  borderWidth: 1,
+  borderColor: colors.border,
+  color: colors.text,
+  fontSize: fontSize.md,
+},
+```
+
+### Button Pattern
+```typescript
+button: {
+  backgroundColor: colors.primary,
+  borderRadius: radius.md,
+  paddingHorizontal: spacing.xl,
+  paddingVertical: spacing.md,
+  height: layout.buttonHeight,
+  justifyContent: 'center',
+  alignItems: 'center',
+},
+```

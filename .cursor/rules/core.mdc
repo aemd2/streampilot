@@ -1,0 +1,213 @@
+# Stream Pilot - Core Development Rules
+
+## Project Overview
+
+Stream Pilot is a mobile app for live shopping sellers. It uses AI to help respond to chat questions during live streams.
+
+**Tech Stack:**
+- Frontend: Expo (React Native) with Expo Router
+- Backend: Supabase (PostgreSQL + Auth + Edge Functions)
+- AI: Groq (Llama 3.1 70B) - free tier
+- State: Zustand
+- Styling: React Native StyleSheet with design tokens
+
+---
+
+## File Naming Conventions
+
+### Files
+- Components: `PascalCase.tsx` (e.g., `Button.tsx`, `ProductCard.tsx`)
+- Hooks: `camelCase.ts` starting with "use" (e.g., `useAuth.ts`, `useProducts.ts`)
+- Utils/Helpers: `camelCase.ts` (e.g., `formatDate.ts`, `validateEmail.ts`)
+- Constants: `camelCase.ts` (e.g., `colors.ts`, `config.ts`)
+- Types: `camelCase.ts` or `types.ts` (e.g., `product.types.ts`)
+- Stores: `camelCase.ts` ending with "Store" (e.g., `authStore.ts`)
+
+### Folders
+- All lowercase with hyphens for multi-word (e.g., `ui-components/`)
+- Feature folders: noun describing the feature (e.g., `products/`, `auth/`)
+
+---
+
+## TypeScript Rules
+
+### Strict Mode
+- Always use strict TypeScript
+- No `any` type - use `unknown` if type is truly unknown
+- Define interfaces for all props and state
+- Export types from dedicated files
+
+### Naming
+```typescript
+// Interfaces: PascalCase with "I" prefix optional
+interface Product { ... }
+interface IProductProps { ... }  // or just ProductProps
+
+// Types: PascalCase
+type ButtonVariant = 'primary' | 'secondary' | 'ghost';
+
+// Enums: PascalCase, values UPPER_SNAKE
+enum Status {
+  ACTIVE = 'active',
+  INACTIVE = 'inactive',
+}
+
+// Constants: UPPER_SNAKE for true constants
+const MAX_PRODUCTS = 100;
+const API_TIMEOUT = 30000;
+```
+
+---
+
+## Import Organization
+
+Always organize imports in this order with blank lines between groups:
+
+```typescript
+// 1. React and React Native
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+
+// 2. Third-party libraries
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+
+// 3. Internal - Components
+import { Button, Card, Input } from '@/components/ui';
+
+// 4. Internal - Hooks and Stores
+import { useAuth } from '@/hooks/useAuth';
+import { useProductStore } from '@/stores/productStore';
+
+// 5. Internal - Utils and Helpers
+import { formatPrice } from '@/utils/format';
+
+// 6. Internal - Constants and Types
+import { colors, spacing } from '@/constants';
+import { Product } from '@/types';
+```
+
+---
+
+## Component Structure
+
+Every component should follow this structure:
+
+```typescript
+// 1. Imports (organized as above)
+
+// 2. Types/Interfaces
+interface ComponentProps {
+  title: string;
+  onPress?: () => void;
+}
+
+// 3. Component
+export function Component({ title, onPress }: ComponentProps) {
+  // 3a. Hooks (useState, useEffect, custom hooks)
+  const [loading, setLoading] = useState(false);
+  
+  // 3b. Derived state / computations
+  const displayTitle = title.toUpperCase();
+  
+  // 3c. Handlers
+  const handlePress = () => {
+    onPress?.();
+  };
+  
+  // 3d. Effects
+  useEffect(() => {
+    // effect logic
+  }, []);
+  
+  // 3e. Render
+  return (
+    <View style={styles.container}>
+      <Text style={styles.title}>{displayTitle}</Text>
+    </View>
+  );
+}
+
+// 4. Styles (at bottom)
+const styles = StyleSheet.create({
+  container: {
+    // styles
+  },
+  title: {
+    // styles
+  },
+});
+```
+
+---
+
+## Error Handling
+
+### API Calls
+```typescript
+try {
+  console.log('[ProductsList] fetching products...');
+  const { data, error } = await supabase.from('products').select('*');
+  
+  if (error) {
+    console.error('[ProductsList] fetch error:', error.message);
+    throw error;
+  }
+  
+  console.log('[ProductsList] fetched', data.length, 'products');
+  return data;
+} catch (error) {
+  console.error('[ProductsList] unexpected error:', error);
+  // Handle error appropriately
+}
+```
+
+### User-Facing Errors
+- Always show user-friendly messages
+- Log technical details to console
+- Never expose internal error details to users
+
+---
+
+## Comments
+
+### Required Comments
+- File header explaining purpose
+- Complex logic explanations
+- TODO markers with context
+- API endpoint documentation
+
+### Format
+```typescript
+/**
+ * Component description here.
+ * 
+ * @example
+ * <Button variant="primary" onPress={handleSubmit}>Submit</Button>
+ */
+
+// Single line comment for quick notes
+
+// TODO: Add validation - needed for form submission
+// FIXME: This causes re-renders - optimize with useMemo
+```
+
+---
+
+## Performance Rules
+
+1. **Memoization**: Use `useMemo` for expensive computations, `useCallback` for handlers passed to children
+2. **Lists**: Always use `keyExtractor` with unique IDs, never array index
+3. **Images**: Use proper sizing, consider caching
+4. **Re-renders**: Avoid inline objects/functions in JSX
+
+---
+
+## Do NOT
+
+- Hardcode colors, spacing, or font sizes (use constants)
+- Use inline styles for complex styling (use StyleSheet)
+- Ignore TypeScript errors
+- Leave console.logs in production code (except error logging)
+- Create new components when existing ones can be reused
+- Skip loading and error states

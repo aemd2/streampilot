@@ -1,0 +1,354 @@
+# Stream Pilot - Supabase Rules
+
+## Configuration
+
+Supabase client is configured in `@/lib/supabase.ts`.
+
+**Project ID:** `hjdfpzvumxhlolgfhwiq`
+**URL:** `https://hjdfpzvumxhlolgfhwiq.supabase.co`
+
+---
+
+## Database Schema
+
+### Users Table
+```sql
+users (
+  id UUID PRIMARY KEY REFERENCES auth.users(id),
+  email TEXT NOT NULL,
+  display_name TEXT,
+  avatar_url TEXT,
+  ai_persona JSONB DEFAULT '{"tone": "friendly", "greeting": "Hey! How can I help?", "emoji_usage": true}',
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+)
+```
+
+### Products Table
+```sql
+products (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT,
+  price NUMERIC DEFAULT 0,
+  size_info TEXT,
+  shipping_info TEXT,
+  in_stock BOOLEAN DEFAULT true,
+  product_url TEXT,
+  image_url TEXT,
+  category TEXT,
+  embedding VECTOR,  -- For AI similarity search
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+)
+```
+
+### FAQs Table
+```sql
+faqs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) NOT NULL,
+  question_pattern TEXT NOT NULL,
+  answer_template TEXT NOT NULL,
+  related_product_id UUID REFERENCES products(id),
+  embedding VECTOR,
+  created_at TIMESTAMPTZ DEFAULT now(),
+  updated_at TIMESTAMPTZ DEFAULT now()
+)
+```
+
+### Stream Settings Table
+```sql
+stream_settings (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) UNIQUE NOT NULL,
+  tone TEXT DEFAULT 'friendly',
+  response_style TEXT DEFAULT 'conversational',
+  auto_respond BOOLEAN DEFAULT false,
+  response_delay_ms INTEGER DEFAULT 500
+)
+```
+
+### Subscription Tables
+```sql
+subscription_plans (
+  id TEXT PRIMARY KEY,  -- 'free', 'starter', 'pro', 'business'
+  name TEXT NOT NULL,
+  price_monthly NUMERIC NOT NULL,
+  price_yearly NUMERIC NOT NULL,
+  ai_responses_limit INTEGER NOT NULL,
+  products_limit INTEGER,
+  features JSONB DEFAULT '{}'
+)
+
+user_subscriptions (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) UNIQUE NOT NULL,
+  plan_id TEXT REFERENCES subscription_plans(id) NOT NULL,
+  stripe_customer_id TEXT,
+  stripe_subscription_id TEXT,
+  status TEXT CHECK (status IN ('active', 'canceled', 'expired', 'trial')),
+  current_period_start TIMESTAMPTZ,
+  current_period_end TIMESTAMPTZ,
+  cancel_at_period_end BOOLEAN DEFAULT false
+)
+```
+
+---
+
+## Query Patterns
+
+### Basic Select
+```typescript
+console.log('[ProductsList] fetching products...');
+
+const { data, error } = await supabase
+  .from('products')
+  .select('*')
+  .eq('user_id', userId)
+  .order('created_at', { ascending: false });
+
+if (error) {
+  console.error('[ProductsList] fetch error:', error.message);
+  throw error;
+}
+
+console.log('[ProductsList] fetched', data.length, 'products');
+```
+
+### Select with Relations
+```typescript
+const { data, error } = await supabase
+  .from('faqs')
+  .select(`
+    *,
+    product:related_product_id (
+      id,
+      name,
+      price
+    )
+  `)
+  .eq('user_id', userId);
+```
+
+### Insert
+```typescript
+console.log('[AddProduct] creating product:', { name, price });
+
+const { data, error } = await supabase
+  .from('products')
+  .insert({
+    user_id: userId,
+    name,
+    description,
+    price,
+  })
+  .select()
+  .single();
+
+if (error) {
+  console.error('[AddProduct] insert error:', error.message);
+  throw error;
+}
+
+console.log('[AddProduct] created product:', data.id);
+```
+
+### Update
+```typescript
+console.log('[UpdateProduct] updating product:', productId);
+
+const { data, error } = await supabase
+  .from('products')
+  .update({
+    name,
+    price,
+    updated_at: new Date().toISOString(),
+  })
+  .eq('id', productId)
+  .eq('user_id', userId)  // RLS safety
+  .select()
+  .single();
+
+if (error) {
+  console.error('[UpdateProduct] update error:', error.message);
+  throw error;
+}
+```
+
+### Delete
+```typescript
+console.log('[DeleteProduct] deleting product:', productId);
+
+const { error } = await supabase
+  .from('products')
+  .delete()
+  .eq('id', productId)
+  .eq('user_id', userId);  // RLS safety
+
+if (error) {
+  console.error('[DeleteProduct] delete error:', error.message);
+  throw error;
+}
+```
+
+---
+
+## Authentication Patterns
+
+### Sign Up
+```typescript
+const { data, error } = await supabase.auth.signUp({
+  email,
+  password,
+  options: {
+    data: {
+      display_name: displayName,
+    },
+  },
+});
+```
+
+### Sign In
+```typescript
+const { data, error } = await supabase.auth.signInWithPassword({
+  email,
+  password,
+});
+```
+
+### Sign Out
+```typescript
+const { error } = await supabase.auth.signOut();
+```
+
+### Get Current User
+```typescript
+const { data: { user } } = await supabase.auth.getUser();
+```
+
+### Auth State Listener
+```typescript
+useEffect(() => {
+  const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    (event, session) => {
+      console.log('[Auth] state changed:', event);
+      setSession(session);
+      setUser(session?.user ?? null);
+    }
+  );
+
+  return () => subscription.unsubscribe();
+}, []);
+```
+
+---
+
+## Row Level Security (RLS)
+
+All tables have RLS enabled. Users can only access their own data.
+
+**Common RLS Policy Pattern:**
+```sql
+-- Users can only see their own data
+CREATE POLICY "Users can view own data" ON products
+  FOR SELECT USING (auth.uid() = user_id);
+
+-- Users can only insert their own data
+CREATE POLICY "Users can insert own data" ON products
+  FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+-- Users can only update their own data
+CREATE POLICY "Users can update own data" ON products
+  FOR UPDATE USING (auth.uid() = user_id);
+
+-- Users can only delete their own data
+CREATE POLICY "Users can delete own data" ON products
+  FOR DELETE USING (auth.uid() = user_id);
+```
+
+**ALWAYS include user_id in WHERE clauses** even with RLS as a safety measure.
+
+---
+
+## Error Handling Pattern
+
+```typescript
+async function fetchProducts(userId: string) {
+  try {
+    console.log('[fetchProducts] starting...');
+    
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .eq('user_id', userId);
+
+    if (error) {
+      // Supabase returned an error
+      console.error('[fetchProducts] Supabase error:', error.message);
+      
+      if (error.code === 'PGRST116') {
+        // No rows returned
+        return [];
+      }
+      
+      throw new Error(error.message);
+    }
+
+    console.log('[fetchProducts] success:', data.length, 'items');
+    return data;
+    
+  } catch (err) {
+    // Network or unexpected error
+    console.error('[fetchProducts] unexpected error:', err);
+    throw err;
+  }
+}
+```
+
+---
+
+## Real-time Subscriptions
+
+```typescript
+useEffect(() => {
+  const channel = supabase
+    .channel('products-changes')
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'products',
+        filter: `user_id=eq.${userId}`,
+      },
+      (payload) => {
+        console.log('[Realtime] change:', payload.eventType);
+        // Handle insert, update, delete
+        refetchProducts();
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}, [userId]);
+```
+
+---
+
+## Edge Functions
+
+Call edge functions for AI operations:
+
+```typescript
+const { data, error } = await supabase.functions.invoke('generate-response', {
+  body: {
+    question: 'What size is available?',
+    userId,
+    productContext: products,
+  },
+});
+```
